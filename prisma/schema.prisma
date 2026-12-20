@@ -7,17 +7,269 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Placeholder only — full 14-table schema comes Day 2
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
   name      String
-  role      String   // ADMIN | FACULTY | STUDENT
+  password  String
+  role      String
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  studentProfile  Student?       @relation("UserStudent")
+  facultyProfile  Faculty?       @relation("UserFaculty")
+  auditLogs       AuditLog[]
+  ticketsCreated  Ticket[]       @relation("TicketCreatedBy")
+  ticketsAssigned Ticket[]       @relation("TicketAssignedTo")
+  announcements   Announcement[]
+
+  @@index([role])
 }
 
 model Department {
-  id   String @id @default(cuid())
-  name String @unique
-  code String @unique
+  id        String   @id @default(cuid())
+  name      String   @unique
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  students  Student[]
+  faculties Faculty[]
+  courses   Course[]
+}
+
+model Student {
+  id            String   @id @default(cuid())
+  rollNumber    String   @unique
+  userId        String   @unique
+  departmentId  String
+  semester      Int
+  batchYear     Int
+  phone         String?
+  guardianName  String?
+  guardianPhone String?
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now())
+
+  user        User         @relation("UserStudent", fields: [userId], references: [id])
+  department  Department   @relation(fields: [departmentId], references: [id])
+  attendances Attendance[]
+  fees        Fee[]
+  enrollments Enrollment[]
+
+  @@index([departmentId])
+  @@index([status])
+}
+
+model Faculty {
+  id           String   @id @default(cuid())
+  employeeId   String   @unique
+  userId       String   @unique
+  departmentId String
+  designation  String
+  phone        String?
+  createdAt    DateTime @default(now())
+
+  user       User       @relation("UserFaculty", fields: [userId], references: [id])
+  department Department @relation(fields: [departmentId], references: [id])
+  courses    Course[]
+
+  @@index([departmentId])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  departmentId String
+  facultyId    String?
+  semester     Int
+  credits      Int
+  createdAt    DateTime @default(now())
+
+  department  Department   @relation(fields: [departmentId], references: [id])
+  faculty     Faculty?     @relation(fields: [facultyId], references: [id])
+  attendances Attendance[]
+  enrollments Enrollment[]
+  tickets     Ticket[]
+
+  @@index([departmentId])
+  @@index([facultyId])
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId  String
+  date      DateTime
+  status    String
+  markedBy  String?
+  createdAt DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId, date])
+  @@index([studentId, date])
+  @@index([courseId, date])
+}
+
+model Fee {
+  id          String   @id @default(cuid())
+  studentId   String
+  semester    Int
+  totalAmount Int
+  paidAmount  Int      @default(0)
+  dueDate     DateTime
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@index([studentId])
+  @@index([status])
+}
+
+model Ticket {
+  id           String    @id @default(cuid())
+  title        String
+  description  String
+  category     String
+  priority     String
+  status       String    @default("OPEN")
+  location     String?
+  assetId      String?
+  courseId     String?
+  createdById  String
+  assignedToId String?
+  createdAt    DateTime  @default(now())
+  assignedAt   DateTime?
+  resolvedAt   DateTime?
+  slaHours     Int
+  updatedAt    DateTime  @updatedAt
+
+  createdBy  User    @relation("TicketCreatedBy", fields: [createdById], references: [id])
+  assignedTo User?   @relation("TicketAssignedTo", fields: [assignedToId], references: [id])
+  asset      Asset?  @relation(fields: [assetId], references: [id])
+  course     Course? @relation(fields: [courseId], references: [id])
+
+  @@index([status, priority])
+  @@index([createdAt])
+  @@index([assignedToId])
+}
+
+model Asset {
+  id           String    @id @default(cuid())
+  name         String
+  category     String
+  location     String
+  purchaseDate DateTime?
+  warrantyEnd  DateTime?
+  status       String    @default("ACTIVE")
+  createdAt    DateTime  @default(now())
+
+  tickets Ticket[]
+
+  @@index([category])
+  @@index([status])
+}
+
+model Announcement {
+  id           String    @id @default(cuid())
+  title        String
+  content      String
+  targetRole   String?
+  departmentId String?
+  priority     String    @default("NORMAL")
+  createdById  String
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime?
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([createdAt])
+}
+
+model KpiDefinition {
+  id             String   @id @default(cuid())
+  key            String   @unique
+  name           String
+  category       String
+  formula        String
+  unit           String?
+  amberThreshold Float?
+  redThreshold   Float?
+  ownerRole      String
+  visibility     String   @default("ALL")
+  refreshFreq    String   @default("DAILY")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  snapshots KpiSnapshot[]
+
+  @@index([category])
+}
+
+model KpiSnapshot {
+  id          String   @id @default(cuid())
+  kpiKey      String
+  periodStart DateTime
+  periodEnd   DateTime
+  dimension   String?
+  value       Float
+  status      String
+  computedAt  DateTime @default(now())
+
+  kpi KpiDefinition @relation(fields: [kpiKey], references: [key])
+
+  @@index([kpiKey, periodStart])
+  @@index([computedAt])
+}
+
+model Alert {
+  id              String   @id @default(cuid())
+  kpiKey          String
+  severity        String
+  title           String
+  message         String
+  explanation     String?
+  suggestedAction String?
+  triggeredAt     DateTime @default(now())
+  acknowledged    Boolean  @default(false)
+  acknowledgedBy  String?
+
+  @@index([triggeredAt])
+  @@index([acknowledged])
+  @@index([severity])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entity, entityId])
 }
