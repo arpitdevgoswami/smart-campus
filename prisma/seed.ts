@@ -92,7 +92,7 @@ async function main() {
   const demoFacUser = await prisma.user.create({
     data: { email: "faculty@campus.edu", name: "Demo Faculty", password: facultyHash, role: "FACULTY" },
   });
-  await prisma.faculty.create({
+  const demoFaculty = await prisma.faculty.create({
     data: { employeeId: "EMP0000", userId: demoFacUser.id, departmentId: depts[0].id, designation: "Professor", phone: "9000000000" },
   });
   console.log(`✓ ${facultyList.length + 1} faculty`);
@@ -158,6 +158,14 @@ async function main() {
     }
   }
   console.log(`✓ ${courses.length} courses`);
+
+  // Assign 2 CSE courses to demo faculty so faculty@campus.edu has courses to mark
+  const demoCourses = courses.filter((c) => c.departmentId === depts[0].id).slice(0, 2);
+  for (const c of demoCourses) {
+    await prisma.course.update({ where: { id: c.id }, data: { facultyId: demoFaculty.id } });
+    c.facultyId = demoFaculty.id;
+  }
+  console.log(`✓ demo faculty assigned ${demoCourses.length} CSE courses`);
 
   // Enrollments: 4-5 courses per student
   const enrollments: any[] = [];

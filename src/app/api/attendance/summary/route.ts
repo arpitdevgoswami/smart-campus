@@ -69,6 +69,35 @@ export async function GET() {
       rate: Math.round(Number(t.rate) * 10) / 10,
     }));
 
+    const courseRows = await prisma.$queryRaw<Array<{
+      id: string; code: string; name: string;
+      facultyName: string | null; deptCode: string;
+      enrolled: number; avgRate: number;
+    }>>`
+      SELECT c.id, c.code, c.name,
+        u.name as facultyName,
+        d.code as deptCode,
+        (SELECT COUNT(*) FROM Enrollment WHERE courseId = c.id) as enrolled,
+        (SELECT CASE WHEN COUNT(*) = 0 THEN 0
+                     ELSE CAST(SUM(CASE WHEN status IN ('PRESENT','LATE') THEN 1 ELSE 0 END) AS REAL) / COUNT(*) * 100
+                END FROM Attendance WHERE courseId = c.id) as avgRate
+      FROM Course c
+      JOIN Department d ON c.departmentId = d.id
+      LEFT JOIN Faculty f ON c.facultyId = f.id
+      LEFT JOIN User u ON f.userId = u.id
+      ORDER BY d.code ASC, c.code ASC
+    `;
+
+    const courses = courseRows.map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      facultyName: c.facultyName || "Unassigned",
+      deptCode: c.deptCode,
+      enrolled: Number(c.enrolled),
+      avgRate: Math.round(Number(c.avgRate) * 10) / 10,
+    }));
+
     return NextResponse.json({
       overall: {
         totalStudents: Number(totals[0].totalStudents),
@@ -78,6 +107,7 @@ export async function GET() {
       },
       departments,
       trend,
+      courses,
     });
   } catch (error) {
     console.error("Attendance summary error:", error);
