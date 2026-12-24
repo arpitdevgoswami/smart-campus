@@ -188,3 +188,22 @@ Demo accounts:
 
 ## Day 8 — Dec 24, 2026 (in progress)
 - Tickets module: list, filters, create, detail, status flow, SLA, assignment
+
+## Day 8 — Dec 24, 2026 ? (pushed)
+- Tickets module: /api/tickets (GET/POST), /api/tickets/[id] (GET/PATCH), /api/tickets/stats
+- /tickets page: 4 stat cards, 300-ticket table, search + status/priority/category filters, New Ticket dialog
+- /tickets/[id] page: detail, SLA banner, assign dropdown, status flow buttons
+- Fixed Base UI DialogTrigger nested button hydration error (removed DialogTrigger, controlled Dialog)
+- Commit: Day 8: tickets module — list, filters, create, detail, status flow, assignment, SLA
+
+## Day 9 — Dec 24, 2026 ? (pushed)
+- Fees module: /api/fees (GET), /api/fees/stats, /api/fees/[id] (GET/PATCH), /api/fees/me
+- /fees page: role-aware — Admin (4 stats + dept collection table + 250-record table + filters), Student (My Fees self-view)
+- /fees/[id] page: summary card, progress bar, Record Payment form, overdue/default-risk banners
+- Commit: Day 9: fees module — list, filters, department collection, payment recording, student self-view
+
+## Day 10 — TOMORROW
+- Students module: /api/students (list + filters), /api/students/[id] (360 profile)
+- /students page + /students/[id] page
+- Wire dashboard KPIs to drill-down into student list / detail
+- Commit: Day 10: students module + 360 profile + drill-downs
