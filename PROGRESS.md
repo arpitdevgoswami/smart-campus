@@ -177,3 +177,14 @@ Demo accounts:
 - `npm run db:reset` = migrate reset + seed
 - TS 5.7+ / jose v6: `JWT_SECRET` typed `any` in `src/lib/auth.ts`
 - SLA compliance currently ~20â€“30% (seed generates random resolution times) â†’ expected red KPI; may tweak seed on Day 8 or use as alert-trigger story
+## Day 7 — Dec 23, 2026 ? (pushed)
+- Fixed seed.ts demoFaculty variable + assigned 2 CSE courses to faculty@campus.edu
+- Created /api/attendance/courses, /api/attendance/course/[courseId]/roster, /api/attendance/mark
+- Patched /api/attendance/summary to include courses list
+- Replaced /attendance page: added Courses tab + Mark Attendance tab (P/L/A buttons, save, roster)
+- Faculty mark attendance works; admin can mark any course; student view unchanged
+- Note: PowerShell treats [courseId] as wildcard — use -LiteralPath for Test-Path
+- Commit: Day 7 faculty attendance marking + course-level summary + RBAC
+
+## Day 8 — Dec 24, 2026 (in progress)
+- Tickets module: list, filters, create, detail, status flow, SLA, assignment
