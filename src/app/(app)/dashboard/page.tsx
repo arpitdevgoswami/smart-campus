@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,6 +54,7 @@ const KPI_META: {
   icon: React.ComponentType<{ className?: string }>;
   thresholds: Thresholds;
   format: (v: number) => string;
+  href: string;
 }[] = [
   {
     key: "attendanceRate",
@@ -61,6 +63,7 @@ const KPI_META: {
     icon: ClipboardCheck,
     thresholds: { amber: 80, red: 70, direction: "higher" },
     format: (v) => v.toFixed(1),
+    href: "/attendance",
   },
   {
     key: "atRiskStudents",
@@ -69,6 +72,7 @@ const KPI_META: {
     icon: Users,
     thresholds: { amber: 30, red: 60, direction: "lower" },
     format: (v) => Math.round(v).toString(),
+    href: "/students?atRisk=1",
   },
   {
     key: "feeCollectionRate",
@@ -77,6 +81,7 @@ const KPI_META: {
     icon: Wallet,
     thresholds: { amber: 75, red: 60, direction: "higher" },
     format: (v) => v.toFixed(1),
+    href: "/fees",
   },
   {
     key: "openCriticalTickets",
@@ -85,6 +90,7 @@ const KPI_META: {
     icon: Ticket,
     thresholds: { amber: 3, red: 8, direction: "lower" },
     format: (v) => Math.round(v).toString(),
+    href: "/tickets",
   },
   {
     key: "slaCompliance",
@@ -93,6 +99,7 @@ const KPI_META: {
     icon: CheckCircle2,
     thresholds: { amber: 85, red: 70, direction: "higher" },
     format: (v) => v.toFixed(1),
+    href: "/tickets",
   },
   {
     key: "healthScore",
@@ -101,6 +108,7 @@ const KPI_META: {
     icon: Activity,
     thresholds: { amber: 70, red: 55, direction: "higher" },
     format: (v) => v.toFixed(1),
+    href: "/dashboard",
   },
 ];
 
@@ -177,38 +185,44 @@ export default function DashboardPage() {
           const value = data.kpis[kpi.key];
           const status = getStatus(value, kpi.thresholds);
           return (
-            <Card key={kpi.key} className="border-slate-800 bg-slate-900">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-slate-400">
-                  {kpi.label}
-                </CardTitle>
-                <Icon
-                  className={`h-4 w-4 ${
-                    status === "green"
-                      ? "text-green-400"
-                      : status === "amber"
-                      ? "text-amber-400"
-                      : "text-red-400"
-                  }`}
-                />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold text-slate-100">
-                    {kpi.format(value)}
-                  </span>
-                  {kpi.unit && (
-                    <span className="text-sm text-slate-500">{kpi.unit}</span>
-                  )}
-                </div>
-                <Badge
-                  variant="outline"
-                  className={`mt-2 ${STATUS_BADGE[status]}`}
-                >
-                  {STATUS_LABEL[status]}
-                </Badge>
-              </CardContent>
-            </Card>
+            <Link
+              key={kpi.key}
+              href={kpi.href}
+              className="block h-full rounded-lg transition-colors hover:ring-1 hover:ring-slate-700"
+            >
+              <Card className="border-slate-800 bg-slate-900 h-full">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-sm font-medium text-slate-400">
+                    {kpi.label}
+                  </CardTitle>
+                  <Icon
+                    className={`h-4 w-4 ${
+                      status === "green"
+                        ? "text-green-400"
+                        : status === "amber"
+                        ? "text-amber-400"
+                        : "text-red-400"
+                    }`}
+                  />
+                </CardHeader>
+                <CardContent>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-bold text-slate-100">
+                      {kpi.format(value)}
+                    </span>
+                    {kpi.unit && (
+                      <span className="text-sm text-slate-500">{kpi.unit}</span>
+                    )}
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={`mt-2 ${STATUS_BADGE[status]}`}
+                  >
+                    {STATUS_LABEL[status]}
+                  </Badge>
+                </CardContent>
+              </Card>
+            </Link>
           );
         })}
       </div>
