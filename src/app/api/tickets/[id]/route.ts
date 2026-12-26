@@ -29,14 +29,15 @@ export async function GET(
     }
 
     const assignees = await prisma.user.findMany({
-      where: { role: "FACULTY" },
+      where: { role: { in: ["FACULTY", "MAINTENANCE"] } },
       select: {
         id: true,
         name: true,
         email: true,
+        role: true,
         facultyProfile: { select: { department: { select: { code: true } } } },
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ role: "asc" }, { name: "asc" }],
     });
 
     const now = Date.now();
@@ -62,6 +63,11 @@ export async function GET(
         slaHours: ticket.slaHours,
         slaBreached,
         slaAtRisk,
+        photoData: ticket.photoData,
+        repairNote: ticket.repairNote,
+        repairPhotoData: ticket.repairPhotoData,
+        repairCompletedAt: ticket.repairCompletedAt?.toISOString() || null,
+        repairCompletedById: ticket.repairCompletedById,
         createdBy: ticket.createdBy,
         assignedTo: ticket.assignedTo,
         asset: ticket.asset,
@@ -69,11 +75,14 @@ export async function GET(
       },
       assignees: assignees.map((u) => ({
         id: u.id,
-        name: u.name,
+        name: u.role === "MAINTENANCE" ? `${u.name} (Maintenance)` : u.name,
         email: u.email,
         deptCode: u.facultyProfile?.department.code || null,
       })),
-      canEdit: session.role === "ADMIN" || session.role === "FACULTY",
+      canEdit:
+        session.role === "ADMIN" ||
+        session.role === "FACULTY" ||
+        session.role === "MAINTENANCE",
     });
   } catch (error) {
     console.error("Ticket detail error:", error);
@@ -88,11 +97,13 @@ export async function PATCH(
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (session.role === "STUDENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (session.role === "STUDENT") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const { id } = await params;
     const body = await request.json();
-    const { status, assignedToId } = body;
+    const { status, assignedToId, repairNote, repairPhotoData } = body;
 
     const ticket = await prisma.ticket.findUnique({ where: { id } });
     if (!ticket) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
@@ -105,7 +116,12 @@ export async function PATCH(
       }
       data.status = status;
       if (status === "RESOLVED" && !ticket.resolvedAt) data.resolvedAt = new Date();
-      if ((status === "ASSIGNED" || status === "IN_PROGRESS") && !ticket.assignedAt) data.assignedAt = new Date();
+      if (
+        (status === "ASSIGNED" || status === "IN_PROGRESS") &&
+        !ticket.assignedAt
+      ) {
+        data.assignedAt = new Date();
+      }
       if (status === "CLOSED" && !ticket.resolvedAt) data.resolvedAt = new Date();
     }
 
@@ -119,12 +135,33 @@ export async function PATCH(
       }
     }
 
+    if (repairNote !== undefined || repairPhotoData !== undefined) {
+      if (
+        session.role === "MAINTENANCE" &&
+        ticket.assignedToId !== session.userId
+      ) {
+        return NextResponse.json(
+          { error: "You can only repair tickets assigned to you" },
+          { status: 403 }
+        );
+      }
+      if (repairNote !== undefined) data.repairNote = repairNote;
+      if (repairPhotoData !== undefined) data.repairPhotoData = repairPhotoData;
+      data.repairCompletedAt = new Date();
+      data.repairCompletedById = session.userId;
+      if (!status) data.status = "RESOLVED";
+      if (!ticket.resolvedAt) data.resolvedAt = new Date();
+    }
+
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
     }
 
     const updated = await prisma.ticket.update({ where: { id }, data });
-    return NextResponse.json({ ok: true, ticket: { id: updated.id, status: updated.status } });
+    return NextResponse.json({
+      ok: true,
+      ticket: { id: updated.id, status: updated.status },
+    });
   } catch (error) {
     console.error("Ticket update error:", error);
     return NextResponse.json({ error: "Failed to update" }, { status: 500 });

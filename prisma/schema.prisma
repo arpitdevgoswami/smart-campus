@@ -154,6 +154,11 @@ model Ticket {
   location     String?
   assetId      String?
   courseId     String?
+  photoData    String?
+  repairNote   String?
+  repairPhotoData    String?
+  repairCompletedAt  DateTime?
+  repairCompletedById String?
   createdById  String
   assignedToId String?
   createdAt    DateTime  @default(now())

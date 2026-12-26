@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
     if (priority) where.priority = priority;
     if (category) where.category = category;
     if (session.role === "STUDENT") where.createdById = session.userId;
+    if (session.role === "MAINTENANCE") where.assignedToId = session.userId;
 
     const tickets = await prisma.ticket.findMany({
       where,
@@ -89,8 +90,8 @@ export async function POST(request: NextRequest) {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json();
-    const { title, description, category, priority, location } = body;
+        const body = await request.json();
+    const { title, description, category, priority, location, photoData, assetId } = body;
 
     if (!title?.trim() || !description?.trim() || !category || !priority) {
       return NextResponse.json({ error: "title, description, category, priority required" }, { status: 400 });
@@ -102,6 +103,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid priority" }, { status: 400 });
     }
 
+    if (photoData && photoData.length > 3_000_000) {
+      return NextResponse.json({ error: "Photo too large (max ~2MB)" }, { status: 400 });
+    }
+
+    if (assetId) {
+      const asset = await prisma.asset.findUnique({ where: { id: assetId } });
+      if (!asset) return NextResponse.json({ error: "Asset not found" }, { status: 400 });
+    }
+
     const ticket = await prisma.ticket.create({
       data: {
         title: title.trim(),
@@ -110,6 +120,8 @@ export async function POST(request: NextRequest) {
         priority,
         status: "OPEN",
         location: location?.trim() || null,
+        photoData: photoData || null,
+        assetId: assetId || null,
         createdById: session.userId,
         slaHours: SLA_HOURS[priority],
       },
