@@ -9,7 +9,19 @@ const SLA_HOURS: Record<string, number> = {
   LOW: 72,
 };
 
-const VALID_CATEGORIES = ["MAINTENANCE", "IT", "CLEANING", "SAFETY", "OTHER"];
+const VALID_CATEGORIES = [
+  "ELECTRICAL",
+  "PLUMBING",
+  "FURNITURE",
+  "EQUIPMENT",
+  "STRUCTURAL",
+  "NETWORK",
+  "CLEANING",
+  "SAFETY",
+  "OTHER",
+  "MAINTENANCE",
+  "IT",
+];
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 export async function GET(request: NextRequest) {
@@ -91,7 +103,19 @@ export async function POST(request: NextRequest) {
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
         const body = await request.json();
-    const { title, description, category, priority, location, photoData, assetId } = body;
+        const {
+      title,
+      description,
+      category,
+      priority,
+      location,
+      photoData,
+      assetId,
+      aiCategory,
+      aiConfidence,
+      aiReasoning,
+      userCorrectedCategory,
+    } = body;
 
     if (!title?.trim() || !description?.trim() || !category || !priority) {
       return NextResponse.json({ error: "title, description, category, priority required" }, { status: 400 });
@@ -124,6 +148,10 @@ export async function POST(request: NextRequest) {
         assetId: assetId || null,
         createdById: session.userId,
         slaHours: SLA_HOURS[priority],
+        aiCategory: aiCategory || null,
+        aiConfidence: typeof aiConfidence === "number" ? aiConfidence : null,
+        aiReasoning: aiReasoning || null,
+        userCorrectedCategory: !!userCorrectedCategory,
       },
     });
 

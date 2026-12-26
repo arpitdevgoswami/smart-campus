@@ -29,7 +29,21 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 const STATUSES = ["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"];
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
-const CATEGORIES = ["MAINTENANCE", "IT", "CLEANING", "SAFETY", "OTHER"];
+
+// Combined filter list — includes both old seeded categories and new AI categories
+const CATEGORIES = [
+  "ELECTRICAL",
+  "PLUMBING",
+  "FURNITURE",
+  "EQUIPMENT",
+  "STRUCTURAL",
+  "NETWORK",
+  "CLEANING",
+  "SAFETY",
+  "OTHER",
+  "MAINTENANCE",
+  "IT",
+];
 
 type TicketRow = {
   id: string;
@@ -108,19 +122,19 @@ export default function TicketsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Tickets</h1>
-          <p className="mt-1 text-sm text-slate-400">Maintenance &amp; IT operations</p>
+          <h1 className="text-2xl font-bold">Complaints</h1>
+          <p className="mt-1 text-sm text-slate-400">Maintenance &amp; operations</p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />
-          New Ticket
+          New Complaint
         </Button>
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="bg-slate-900 border-slate-800 text-slate-100 max-w-lg">
+        <DialogContent className="bg-slate-900 border-slate-800 text-slate-100 max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Create Ticket</DialogTitle>
+            <DialogTitle>New Complaint</DialogTitle>
           </DialogHeader>
           <CreateTicketForm
             onSuccess={() => {
@@ -246,7 +260,7 @@ export default function TicketsPage() {
                 {tickets.length === 0 && !loading && (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-12 text-slate-500">
-                      No tickets found
+                      No complaints found
                     </TableCell>
                   </TableRow>
                 )}
@@ -294,21 +308,129 @@ function StatCard({
 function CreateTicketForm({ onSuccess }: { onSuccess: () => void }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("MAINTENANCE");
+  const [category, setCategory] = useState("EQUIPMENT");
   const [priority, setPriority] = useState("MEDIUM");
   const [location, setLocation] = useState("");
+  const [photoData, setPhotoData] = useState<string>("");
+  const [photoPreview, setPhotoPreview] = useState<string>("");
+  const [assetId, setAssetId] = useState("");
+  const [assetQuery, setAssetQuery] = useState("");
+  const [assetOptions, setAssetOptions] = useState<
+    { id: string; name: string; type: string; location: string }[]
+  >([]);
+  const [assetOpen, setAssetOpen] = useState(false);
+  const [assetLabel, setAssetLabel] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [classifying, setClassifying] = useState(false);
+  const [aiResult, setAiResult] = useState<{
+    category: string;
+    confidence: number;
+    reasoning: string;
+  } | null>(null);
+  const [userTouchedCategory, setUserTouchedCategory] = useState(false);
+
+  const AI_CATEGORIES = [
+    "ELECTRICAL",
+    "PLUMBING",
+    "FURNITURE",
+    "EQUIPMENT",
+    "STRUCTURAL",
+    "NETWORK",
+    "CLEANING",
+    "SAFETY",
+    "OTHER",
+  ];
+
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      if (!assetOpen) return;
+      const res = await fetch(
+        `/api/assets/leaves?search=${encodeURIComponent(assetQuery)}`
+      );
+      if (res.ok) {
+        const d = await res.json();
+        setAssetOptions(d.assets || []);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [assetQuery, assetOpen]);
+
+  function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Photo too large (max 2MB)");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = reader.result as string;
+      setPhotoPreview(dataUrl);
+      setPhotoData(dataUrl);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function selectAsset(a: { id: string; name: string; type: string; location: string }) {
+    setAssetId(a.id);
+    setAssetLabel(`${a.name} (${a.type})`);
+    setLocation(a.location);
+    setAssetOpen(false);
+    setAssetQuery("");
+  }
+
+  async function runClassification() {
+    if (!title.trim() || !description.trim()) {
+      setError("Fill title and description first");
+      return;
+    }
+    setClassifying(true);
+    setError("");
+    try {
+      const res = await fetch("/api/tickets/classify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, location }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setError(d.error || "Classification failed");
+      } else {
+        setAiResult(d);
+        setCategory(d.category);
+        setUserTouchedCategory(false);
+      }
+    } catch {
+      setError("Network error during classification");
+    } finally {
+      setClassifying(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError("");
     try {
+      const userCorrected =
+        aiResult && aiResult.category !== category ? true : false;
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, category, priority, location }),
+        body: JSON.stringify({
+          title,
+          description,
+          category,
+          priority,
+          location,
+          photoData: photoData || null,
+          assetId: assetId || null,
+          aiCategory: aiResult?.category || null,
+          aiConfidence: aiResult?.confidence ?? null,
+          aiReasoning: aiResult?.reasoning || null,
+          userCorrectedCategory: userCorrected,
+        }),
       });
       const d = await res.json();
       if (!res.ok) {
@@ -330,10 +452,11 @@ function CreateTicketForm({ onSuccess }: { onSuccess: () => void }) {
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="AC not working in Room 203"
+          placeholder="Projector not working in Lab A"
           required
         />
       </div>
+
       <div>
         <Label>Description</Label>
         <textarea
@@ -345,18 +468,120 @@ function CreateTicketForm({ onSuccess }: { onSuccess: () => void }) {
           className="w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100"
         />
       </div>
+
+      <div className="rounded-md border border-slate-800 bg-slate-950/50 p-3 space-y-3">
+        <div className="flex items-center justify-between">
+          <Label className="text-sm">AI Classification</Label>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={runClassification}
+            disabled={classifying || !title.trim() || !description.trim()}
+          >
+            {classifying ? "Classifying…" : aiResult ? "Re-classify" : "Classify with AI"}
+          </Button>
+        </div>
+
+        {aiResult && (
+          <div className="rounded-md bg-blue-500/10 border border-blue-500/30 p-3 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-blue-400">AI suggests:</span>
+              <span className="text-sm font-bold text-blue-300">{aiResult.category}</span>
+              <span className="text-xs text-blue-400">
+                ({Math.round(aiResult.confidence * 100)}% confidence)
+              </span>
+            </div>
+            {aiResult.reasoning && (
+              <p className="text-xs text-blue-400/80 italic">"{aiResult.reasoning}"</p>
+            )}
+            <p className="text-xs text-slate-500">
+              You can accept it (category field below) or pick a different one.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div>
+        <Label>Asset / Location (optional)</Label>
+        <div className="relative">
+          <Input
+            value={assetLabel || assetQuery}
+            onChange={(e) => {
+              setAssetQuery(e.target.value);
+              setAssetLabel("");
+              setAssetId("");
+              setAssetOpen(true);
+            }}
+            onFocus={() => setAssetOpen(true)}
+            placeholder="Search room / lab / equipment…"
+          />
+          {assetOpen && (
+            <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-800 bg-slate-950 shadow-lg">
+              {assetOptions.length === 0 ? (
+                <div className="p-3 text-xs text-slate-500">Type to search assets…</div>
+              ) : (
+                assetOptions.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => selectAsset(a)}
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-slate-800"
+                  >
+                    <div className="font-medium">{a.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {a.type} · {a.location}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+        {assetId && (
+          <button
+            type="button"
+            onClick={() => {
+              setAssetId("");
+              setAssetLabel("");
+              setAssetQuery("");
+            }}
+            className="mt-1 text-xs text-slate-500 hover:text-red-400"
+          >
+            Clear asset selection
+          </button>
+        )}
+      </div>
+
+      <div>
+        <Label>Location (optional)</Label>
+        <Input
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="Block A, Floor 2, Room 203"
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label>Category</Label>
           <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setUserTouchedCategory(true);
+            }}
             className="h-10 w-full rounded-md border border-slate-800 bg-slate-950 px-3 text-sm text-slate-100"
           >
-            {CATEGORIES.map((c) => (
+            {AI_CATEGORIES.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
+          {aiResult && userTouchedCategory && aiResult.category !== category && (
+            <p className="mt-1 text-xs text-amber-400">
+              Override noted (AI said {aiResult.category})
+            </p>
+          )}
         </div>
         <div>
           <Label>Priority</Label>
@@ -371,19 +596,36 @@ function CreateTicketForm({ onSuccess }: { onSuccess: () => void }) {
           </select>
         </div>
       </div>
+
       <div>
-        <Label>Location (optional)</Label>
-        <Input
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-          placeholder="Block A"
-        />
+        <Label>Photo (optional, max 2MB)</Label>
+        <Input type="file" accept="image/*" onChange={handlePhoto} />
+        {photoPreview && (
+          <div className="mt-2">
+            <img
+              src={photoPreview}
+              alt="Preview"
+              className="max-h-40 rounded-md border border-slate-800"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setPhotoPreview("");
+                setPhotoData("");
+              }}
+              className="mt-1 text-xs text-red-400 hover:underline"
+            >
+              Remove photo
+            </button>
+          </div>
+        )}
       </div>
+
       {error && (
         <div className="rounded-md bg-red-500/10 p-2 text-sm text-red-400">{error}</div>
       )}
       <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? "Creating..." : "Create Ticket"}
+        {loading ? "Creating..." : "Create Complaint"}
       </Button>
     </form>
   );

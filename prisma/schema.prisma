@@ -159,6 +159,10 @@ model Ticket {
   repairPhotoData    String?
   repairCompletedAt  DateTime?
   repairCompletedById String?
+  aiCategory             String?
+  aiConfidence           Float?
+  aiReasoning            String?
+  userCorrectedCategory  Boolean @default(false)
   createdById  String
   assignedToId String?
   createdAt    DateTime  @default(now())
