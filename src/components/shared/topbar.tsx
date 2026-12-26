@@ -6,12 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { LogOut, User } from "lucide-react";
 import { useState } from "react";
 
-type Role = "ADMIN" | "FACULTY" | "STUDENT";
+type Role = "ADMIN" | "FACULTY" | "STUDENT" | "MAINTENANCE";
 
 const ROLE_COLORS: Record<Role, string> = {
   ADMIN:   "bg-purple-500/10 text-purple-400 border-purple-500/30",
   FACULTY: "bg-blue-500/10 text-blue-400 border-blue-500/30",
   STUDENT: "bg-green-500/10 text-green-400 border-green-500/30",
+  MAINTENANCE: "bg-amber-500/10 text-amber-400 border-amber-500/30",
 };
 
 export function Topbar({

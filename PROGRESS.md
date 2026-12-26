@@ -207,3 +207,19 @@ Demo accounts:
 - /students page + /students/[id] page
 - Wire dashboard KPIs to drill-down into student list / detail
 - Commit: Day 10: students module + 360 profile + drill-downs
+
+## Day 10 — Dec 25, 2026 ? (pushed)
+- /api/students (list, search, dept/semester/status/atRisk filters; faculty scoped to own dept)
+- /api/students/[id] (360 profile: attendance, fees, tickets, enrollments, flags)
+- /students page + /students/[id] 360 profile with 4 tabs
+- Dashboard KPI cards now Link-wrapped and clickable -> /attendance, /students?atRisk=1, /fees, /tickets
+- Commit: Day 10 students module + 360 profile + faculty dept-scope + dashboard KPI drill-downs
+
+## Day 11 — TOMORROW (Dec 26)
+- Dashboard v2: role-aware views
+- Announcements module (API + page)
+
+## Calibration — Dec 25
+- Ahead of plan by ~3-5 days
+- 21 days to feature freeze (Jan 15), 27 days to deadline (Jan 21)
+- Hardest blocks ahead: KPI Engine (Dec 28-30), Alert Engine (Dec 31-Jan 3), Chatbot (Jan 4-7)

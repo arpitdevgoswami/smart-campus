@@ -8,7 +8,7 @@ export type SessionPayload = {
   userId: string;
   email: string;
   name: string;
-  role: "ADMIN" | "FACULTY" | "STUDENT";
+  role: "ADMIN" | "FACULTY" | "STUDENT" | "MAINTENANCE";
 };
 
 export async function signToken(payload: SessionPayload): Promise<string> {

@@ -4,16 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  ClipboardCheck,
+  Building2,
   Ticket,
-  Wallet,
-  Users,
   Bell,
   MessageSquare,
   GraduationCap,
 } from "lucide-react";
 
-type Role = "ADMIN" | "FACULTY" | "STUDENT";
+type Role = "ADMIN" | "FACULTY" | "STUDENT" | "MAINTENANCE";
 
 type NavItem = {
   href: string;
@@ -23,11 +21,9 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  { href: "/dashboard",  label: "Dashboard",    icon: LayoutDashboard, roles: ["ADMIN", "FACULTY", "STUDENT"] },
-  { href: "/attendance", label: "Attendance",   icon: ClipboardCheck,  roles: ["ADMIN", "FACULTY", "STUDENT"] },
-  { href: "/tickets",    label: "Tickets",      icon: Ticket,          roles: ["ADMIN", "FACULTY", "STUDENT"] },
-  { href: "/fees",       label: "Fees",         icon: Wallet,          roles: ["ADMIN", "STUDENT"] },
-  { href: "/students",   label: "Students",     icon: Users,           roles: ["ADMIN", "FACULTY"] },
+  { href: "/dashboard",  label: "Dashboard",    icon: LayoutDashboard, roles: ["ADMIN", "FACULTY", "STUDENT", "MAINTENANCE"] },
+  { href: "/assets",     label: "Assets",       icon: Building2,       roles: ["ADMIN", "FACULTY"] },
+  { href: "/tickets",    label: "Complaints",   icon: Ticket,          roles: ["ADMIN", "FACULTY", "STUDENT", "MAINTENANCE"] },
   { href: "/alerts",     label: "Alerts",       icon: Bell,            roles: ["ADMIN", "FACULTY"] },
   { href: "/chatbot",    label: "AI Assistant", icon: MessageSquare,   roles: ["ADMIN", "FACULTY"] },
 ];
@@ -40,7 +36,7 @@ export function Sidebar({ role }: { role: Role }) {
     <aside className="w-64 shrink-0 border-r border-slate-800 bg-slate-900">
       <div className="flex h-16 items-center gap-2 border-b border-slate-800 px-6">
         <GraduationCap className="h-6 w-6 text-blue-400" />
-        <span className="text-lg font-semibold">Smart Campus</span>
+        <span className="text-lg font-semibold">CampusOps</span>
       </div>
       <nav className="mt-4 space-y-1 px-3">
         {items.map((item) => {

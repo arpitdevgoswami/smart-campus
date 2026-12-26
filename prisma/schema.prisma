@@ -172,19 +172,26 @@ model Ticket {
   @@index([assignedToId])
 }
 
-model Asset {
-  id           String    @id @default(cuid())
-  name         String
-  category     String
-  location     String
-  purchaseDate DateTime?
-  warrantyEnd  DateTime?
-  status       String    @default("ACTIVE")
-  createdAt    DateTime  @default(now())
+ model Asset {
+  id            String    @id @default(cuid())
+  name          String
+  type          String    // BUILDING | FLOOR | ROOM | LAB | EQUIPMENT
+  location      String
+  parentId      String?
+  condition     String    @default("GOOD") // GOOD | FAIR | POOR
+  capacity      Int?
+  equipmentTags String?
+  purchaseDate  DateTime?
+  warrantyEnd   DateTime?
+  status        String    @default("ACTIVE") // ACTIVE | MAINTENANCE | RETIRED
+  createdAt     DateTime  @default(now())
 
-  tickets Ticket[]
+  parent   Asset?  @relation("AssetHierarchy", fields: [parentId], references: [id])
+  children Asset[] @relation("AssetHierarchy")
+  tickets  Ticket[]
 
-  @@index([category])
+  @@index([type])
+  @@index([parentId])
   @@index([status])
 }
 

@@ -126,12 +126,17 @@ CREATE TABLE "Ticket" (
 CREATE TABLE "Asset" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "name" TEXT NOT NULL,
-    "category" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
     "location" TEXT NOT NULL,
+    "parentId" TEXT,
+    "condition" TEXT NOT NULL DEFAULT 'GOOD',
+    "capacity" INTEGER,
+    "equipmentTags" TEXT,
     "purchaseDate" DATETIME,
     "warrantyEnd" DATETIME,
     "status" TEXT NOT NULL DEFAULT 'ACTIVE',
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "Asset_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Asset" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -281,7 +286,10 @@ CREATE INDEX "Ticket_createdAt_idx" ON "Ticket"("createdAt");
 CREATE INDEX "Ticket_assignedToId_idx" ON "Ticket"("assignedToId");
 
 -- CreateIndex
-CREATE INDEX "Asset_category_idx" ON "Asset"("category");
+CREATE INDEX "Asset_type_idx" ON "Asset"("type");
+
+-- CreateIndex
+CREATE INDEX "Asset_parentId_idx" ON "Asset"("parentId");
 
 -- CreateIndex
 CREATE INDEX "Asset_status_idx" ON "Asset"("status");

@@ -23,8 +23,7 @@ const TICKET_TITLES = [
   "Broken chair", "Light flickering", "Door lock issue", "Broken window",
   "Computer won't boot", "Printer jammed", "Fan noisy", "Water cooler leak",
 ];
-const ASSET_CATEGORIES = ["ROOM", "LAB", "EQUIPMENT", "VEHICLE", "OTHER"];
-const LOCATIONS = ["Block A", "Block B", "Block C", "Library", "Hostel", "Sports Complex", "Cafeteria", "Auditorium"];
+const LOCATIONS = ["Block A", "Block B", "Block C", "Library", "Hostel"];
 const FIRST = ["Amit","Priya","Rahul","Sneha","Vikram","Anjali","Rohit","Neha","Sanjay","Kavita","Ravi","Pooja","Manish","Divya","Arjun","Meera","Karan","Tina","Suresh","Anita"];
 const LAST = ["Sharma","Patel","Kumar","Verma","Singh","Gupta","Reddy","Iyer","Nair","Desai","Joshi","Chopra","Mehta","Kapoor","Rao"];
 
@@ -36,7 +35,7 @@ const hoursAgo = (n: number) => { const d = new Date(); d.setHours(d.getHours() 
 async function main() {
   console.log("Starting seed...");
 
-  // Clear all data (order respects FK constraints)
+  // Clear (FK order)
   await prisma.attendance.deleteMany();
   await prisma.fee.deleteMany();
   await prisma.enrollment.deleteMany();
@@ -56,6 +55,7 @@ async function main() {
   const adminHash = await bcrypt.hash("Admin@123", 10);
   const facultyHash = await bcrypt.hash("Faculty@123", 10);
   const studentHash = await bcrypt.hash("Student@123", 10);
+  const maintHash = await bcrypt.hash("Maint@123", 10);
 
   // Departments
   const depts = await Promise.all(DEPARTMENTS.map((d) => prisma.department.create({ data: d })));
@@ -66,6 +66,12 @@ async function main() {
     data: { email: "admin@campus.edu", name: "System Administrator", password: adminHash, role: "ADMIN" },
   });
   console.log("✓ admin");
+
+  // Maintenance user (new for facility pivot)
+  await prisma.user.create({
+    data: { email: "maintenance@campus.edu", name: "Maintenance Staff", password: maintHash, role: "MAINTENANCE" },
+  });
+  console.log("✓ maintenance user");
 
   // Faculty: 5 per dept = 40 + demo
   const facultyList: any[] = [];
@@ -159,7 +165,7 @@ async function main() {
   }
   console.log(`✓ ${courses.length} courses`);
 
-  // Assign 2 CSE courses to demo faculty so faculty@campus.edu has courses to mark
+  // Demo faculty gets 2 CSE courses (for attendance marking — hidden but keeps code working)
   const demoCourses = courses.filter((c) => c.departmentId === depts[0].id).slice(0, 2);
   for (const c of demoCourses) {
     await prisma.course.update({ where: { id: c.id }, data: { facultyId: demoFaculty.id } });
@@ -167,7 +173,7 @@ async function main() {
   }
   console.log(`✓ demo faculty assigned ${demoCourses.length} CSE courses`);
 
-  // Enrollments: 4-5 courses per student
+  // Enrollments
   const enrollments: any[] = [];
   for (const st of students) {
     const deptCourses = courses.filter((c) => c.departmentId === st.departmentId);
@@ -180,19 +186,17 @@ async function main() {
   await prisma.enrollment.createMany({ data: enrollments });
   console.log(`✓ ${enrollments.length} enrollments`);
 
-  // Attendance: 30 weekdays for each enrollment
+  // Attendance (30 weekdays per enrollment)
   console.log("Generating attendance (this takes ~20-40 sec)...");
   const weekdays: Date[] = [];
   for (let i = 0; i < 45 && weekdays.length < 30; i++) {
     const d = daysAgo(i);
     if (d.getDay() !== 0 && d.getDay() !== 6) weekdays.push(d);
   }
-
   const rateByStudent = new Map<string, number>();
   for (const st of students) {
     rateByStudent.set(st.id, Math.random() < 0.1 ? randInt(45, 72) : randInt(78, 95));
   }
-
   const attRecords: any[] = [];
   for (const e of enrollments) {
     const rate = rateByStudent.get(e.studentId) ?? 85;
@@ -209,7 +213,7 @@ async function main() {
   }
   console.log(`✓ attendance`);
 
-  // Fees: 250
+  // Fees
   const fees = students.slice(0, 250).map((st) => {
     const total = randInt(25000, 80000);
     const roll = Math.random();
@@ -226,23 +230,78 @@ async function main() {
   await prisma.fee.createMany({ data: fees });
   console.log(`✓ ${fees.length} fees`);
 
-  // Assets: 50
-  const assets: any[] = [];
-  for (let i = 0; i < 50; i++) {
-    assets.push(await prisma.asset.create({
-      data: {
-        name: `${pick(["Room","Lab","Projector","AC","Furniture","Vehicle","Computer"])} #${i + 1}`,
-        category: pick(ASSET_CATEGORIES),
-        location: pick(LOCATIONS),
-        purchaseDate: daysAgo(randInt(365, 2000)),
-        warrantyEnd: daysAgo(randInt(-365, 500)),
-        status: Math.random() < 0.1 ? "MAINTENANCE" : "ACTIVE",
-      },
-    }));
-  }
-  console.log(`✓ ${assets.length} assets`);
+  // ================ ASSET HIERARCHY (NEW) ================
+  console.log("Building asset hierarchy...");
+  const BUILDINGS = [
+    { name: "Block A", location: "North Campus" },
+    { name: "Block B", location: "North Campus" },
+    { name: "Block C", location: "East Campus" },
+    { name: "Library", location: "Central Campus" },
+    { name: "Hostel", location: "South Campus" },
+  ];
+  const EQUIP_NAMES = ["Projector", "AC Unit", "Smart Board", "Desktop Computer", "Printer", "Water Cooler"];
 
-  // Tickets: 300
+  let buildingCount = 0, floorCount = 0, roomCount = 0, equipCount = 0;
+
+  for (const b of BUILDINGS) {
+    const building = await prisma.asset.create({
+      data: { name: b.name, type: "BUILDING", location: b.location, condition: "GOOD", status: "ACTIVE" },
+    });
+    buildingCount++;
+
+    for (let f = 1; f <= 4; f++) {
+      const floor = await prisma.asset.create({
+        data: { name: `${b.name} - Floor ${f}`, type: "FLOOR", location: b.location, parentId: building.id, condition: "GOOD", status: "ACTIVE" },
+      });
+      floorCount++;
+
+      for (let r = 1; r <= 5; r++) {
+        const isLab = Math.random() < 0.4;
+        const type = isLab ? "LAB" : "ROOM";
+        const roomName = isLab ? `Lab ${b.name}-F${f}-${r}` : `Room ${b.name}-F${f}-${r}`;
+        const cond = Math.random() < 0.7 ? "GOOD" : Math.random() < 0.7 ? "FAIR" : "POOR";
+        const room = await prisma.asset.create({
+          data: {
+            name: roomName,
+            type,
+            location: `${b.name}, Floor ${f}`,
+            parentId: floor.id,
+            condition: cond,
+            capacity: isLab ? randInt(25, 60) : randInt(40, 100),
+            equipmentTags: isLab ? "projector,computers,ac" : "projector,desks,ac",
+            status: "ACTIVE",
+          },
+        });
+        roomCount++;
+
+        const eqCount = isLab ? randInt(2, 4) : randInt(0, 2);
+        for (let e = 0; e < eqCount; e++) {
+          const eqName = EQUIP_NAMES[randInt(0, EQUIP_NAMES.length - 1)];
+          await prisma.asset.create({
+            data: {
+              name: `${eqName} #${e + 1}`,
+              type: "EQUIPMENT",
+              location: `${b.name}, Floor ${f}, ${roomName}`,
+              parentId: room.id,
+              condition: Math.random() < 0.55 ? "GOOD" : Math.random() < 0.6 ? "FAIR" : "POOR",
+              status: Math.random() < 0.06 ? "MAINTENANCE" : "ACTIVE",
+              purchaseDate: daysAgo(randInt(180, 1500)),
+              warrantyEnd: daysAgo(randInt(-500, 700)),
+            },
+          });
+          equipCount++;
+        }
+      }
+    }
+  }
+  console.log(`✓ ${buildingCount} buildings, ${floorCount} floors, ${roomCount} rooms/labs, ${equipCount} equipment (${buildingCount + floorCount + roomCount + equipCount} total)`);
+
+  // Tickets — link to leaf assets (equipment + rooms/labs)
+  const leafAssets = await prisma.asset.findMany({
+    where: { type: { in: ["EQUIPMENT", "ROOM", "LAB"] } },
+    select: { id: true, name: true },
+  });
+
   const tickets: any[] = [];
   for (let i = 0; i < 300; i++) {
     const priority = pick(TICKET_PRIORITIES);
@@ -261,14 +320,15 @@ async function main() {
     }
     const assignedToId = status !== "OPEN" ? facultyList[randInt(0, facultyList.length - 1)].userId : null;
     const creator = students[randInt(0, students.length - 1)].userId;
+    const linkedAsset = Math.random() < 0.75 ? leafAssets[randInt(0, leafAssets.length - 1)] : null;
     tickets.push({
       title: pick(TICKET_TITLES),
       description: "Reported via campus portal.",
       category: pick(TICKET_CATEGORIES),
       priority,
       status,
-      location: pick(LOCATIONS),
-      assetId: Math.random() < 0.5 ? assets[randInt(0, assets.length - 1)].id : null,
+      location: linkedAsset ? linkedAsset.name : pick(LOCATIONS),
+      assetId: linkedAsset?.id || null,
       createdById: creator,
       assignedToId,
       createdAt,
@@ -280,7 +340,7 @@ async function main() {
   await prisma.ticket.createMany({ data: tickets });
   console.log(`✓ ${tickets.length} tickets`);
 
-  // Announcements: 10
+  // Announcements (kept for future)
   const anns = Array.from({ length: 10 }, () => ({
     title: pick(["Exam schedule","Holiday notice","New course","Library update","Sports event","Placement drive"]),
     content: "Please check the portal for details.",
@@ -292,17 +352,13 @@ async function main() {
   await prisma.announcement.createMany({ data: anns });
   console.log(`✓ ${anns.length} announcements`);
 
-  // KPI Definitions: 10
+  // KPI Definitions (will be re-seeded later during KPI Engine v2 — kept for now)
   const kpiDefs = [
     { key: "attendance_rate", name: "Campus Attendance Rate", category: "ACADEMIC", formula: "PRESENT / TOTAL * 100", unit: "%", amberThreshold: 80, redThreshold: 70, ownerRole: "ADMIN" },
     { key: "at_risk_students", name: "At-Risk Students", category: "ACADEMIC", formula: "COUNT(attendance < 75%)", unit: "count", amberThreshold: 30, redThreshold: 60, ownerRole: "ADMIN" },
     { key: "fee_collection_rate", name: "Fee Collection Rate", category: "FINANCE", formula: "SUM(paid) / SUM(total) * 100", unit: "%", amberThreshold: 75, redThreshold: 60, ownerRole: "ADMIN" },
-    { key: "overdue_fee_students", name: "Overdue Fee Students", category: "FINANCE", formula: "COUNT(status = OVERDUE)", unit: "count", amberThreshold: 20, redThreshold: 50, ownerRole: "ADMIN" },
     { key: "open_critical_tickets", name: "Open Critical Tickets", category: "OPERATIONS", formula: "COUNT(priority=CRITICAL, unresolved)", unit: "count", amberThreshold: 3, redThreshold: 8, ownerRole: "ADMIN" },
-    { key: "open_tickets_total", name: "Total Open Tickets", category: "OPERATIONS", formula: "COUNT(unresolved)", unit: "count", amberThreshold: 30, redThreshold: 60, ownerRole: "ADMIN" },
     { key: "sla_compliance", name: "SLA Compliance", category: "OPERATIONS", formula: "WITHIN_SLA / RESOLVED * 100", unit: "%", amberThreshold: 85, redThreshold: 70, ownerRole: "ADMIN" },
-    { key: "mean_time_to_resolve", name: "Mean Time To Resolve", category: "OPERATIONS", formula: "AVG(resolvedAt - createdAt) hrs", unit: "hours", amberThreshold: 24, redThreshold: 48, ownerRole: "ADMIN" },
-    { key: "fee_default_risk", name: "Fee Default Risk", category: "FINANCE", formula: "COUNT(overdue > 30 days)", unit: "count", amberThreshold: 10, redThreshold: 25, ownerRole: "ADMIN" },
     { key: "campus_health_score", name: "Campus Health Score", category: "ENGAGEMENT", formula: "WEIGHTED(attendance, fees, ops)", unit: "score", amberThreshold: 70, redThreshold: 55, ownerRole: "ADMIN" },
   ];
   for (const k of kpiDefs) {
@@ -310,10 +366,11 @@ async function main() {
       data: { ...k, visibility: "ALL", refreshFreq: "DAILY", isActive: true },
     });
   }
-  console.log(`✓ ${kpiDefs.length} KPI definitions`);
+  console.log(`✓ ${kpiDefs.length} KPI definitions (will re-seed for facility KPIs later)`);
 
   console.log("\n✅ Seed complete!");
-  console.log(`Summary: ${depts.length} depts · ${facultyList.length + 1} faculty · ${students.length} students · ${courses.length} courses · ${enrollments.length} enrollments · ${attRecords.length} attendance · ${fees.length} fees · ${tickets.length} tickets`);
+  console.log(`Summary: ${depts.length} depts · ${students.length} students · ${buildingCount + floorCount + roomCount + equipCount} assets · ${tickets.length} tickets`);
+  console.log(`Demo accounts: admin@campus.edu / Admin@123 · faculty@campus.edu / Faculty@123 · student@campus.edu / Student@123 · maintenance@campus.edu / Maint@123`);
 }
 
 main()

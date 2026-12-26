@@ -18,7 +18,7 @@ export async function GET(
       include: {
         createdBy: { select: { id: true, name: true, email: true, role: true } },
         assignedTo: { select: { id: true, name: true, email: true, role: true } },
-        asset: { select: { id: true, name: true, location: true, category: true } },
+        asset: { select: { id: true, name: true, location: true, type: true } },
         course: { select: { code: true, name: true } },
       },
     });

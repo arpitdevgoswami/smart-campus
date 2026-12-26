@@ -4,6 +4,7 @@ import { SESSION_COOKIE } from "@/lib/session";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/assets",
   "/attendance",
   "/tickets",
   "/fees",

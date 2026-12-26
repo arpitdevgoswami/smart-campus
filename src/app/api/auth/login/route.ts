@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       userId: user.id,
       email: user.email,
       name: user.name,
-      role: user.role as "ADMIN" | "FACULTY" | "STUDENT",
+      role: user.role as "ADMIN" | "FACULTY" | "STUDENT" | "MAINTENANCE",
     });
 
     const response = NextResponse.json({
